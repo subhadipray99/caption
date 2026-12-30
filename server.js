@@ -26,6 +26,7 @@ const {
   uploadFileToR2,
   downloadFileFromR2,
   deleteFromR2,
+  deleteProjectFromR2,
 } = require("./lib/r2");
 
 try {
@@ -111,14 +112,16 @@ const activeExports = new Set();
 function load(id) {
   return JSON.parse(fs.readFileSync(projFile(id), "utf8"));
 }
-function save(p) {
+function save(p, { syncRemote = true } = {}) {
   fs.writeFileSync(projFile(p.id), JSON.stringify(p, null, 2));
-  // Async mirror to Supabase
-  syncToSupabase(p).catch((err) => console.warn("Supabase sync error:", err.message));
+  // Async mirror to Supabase (skipped for high-frequency progress ticks)
+  if (syncRemote) {
+    syncToSupabase(p).catch((err) => console.warn("Supabase sync error:", err.message));
+  }
 }
-function update(id, patch) {
+function update(id, patch, opts) {
   const p = { ...load(id), ...patch };
-  save(p);
+  save(p, opts);
   return p;
 }
 
@@ -192,7 +195,7 @@ async function ensureLocalVideo(p) {
   if (p.videoUrl) {
     try {
       console.log(`Downloading video from videoUrl (${p.videoUrl}) to ${localPath}...`);
-      const resp = await fetch(p.videoUrl);
+      const resp = await fetch(p.videoUrl, { signal: AbortSignal.timeout(120_000) });
       if (resp.ok) {
         const fileStream = fs.createWriteStream(localPath);
         const { pipeline } = require("stream/promises");
@@ -223,10 +226,18 @@ async function ensureLocalVideo(p) {
   throw new Error(`Video file ${filename} not found on server or cloud storage`);
 }
 
-function runFfmpeg(args, { cwd, duration, onProgress } = {}) {
+function runFfmpeg(args, { cwd, duration, onProgress, timeoutMs = 600_000 } = {}) {
   return new Promise((resolve, reject) => {
     const proc = spawn(ffmpegPath, ["-hide_banner", "-y", ...args], { cwd });
     let tail = "";
+    let timedOut = false;
+    const timer = timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          try { proc.kill("SIGKILL"); } catch {}
+        }, timeoutMs)
+      : null;
+
     proc.stderr.on("data", (d) => {
       const s = d.toString();
       tail = (tail + s).slice(-4000);
@@ -236,10 +247,15 @@ function runFfmpeg(args, { cwd, duration, onProgress } = {}) {
         onProgress(Math.min(99, Math.round((t / duration) * 100)));
       }
     });
-    proc.on("error", reject);
-    proc.on("close", (code) =>
-      code === 0 ? resolve() : reject(new Error("ffmpeg failed:\n" + tail.split("\n").slice(-6).join("\n")))
-    );
+    proc.on("error", (err) => {
+      if (timer) clearTimeout(timer);
+      reject(err);
+    });
+    proc.on("close", (code) => {
+      if (timer) clearTimeout(timer);
+      if (timedOut) return reject(new Error("ffmpeg timed out while processing video."));
+      return code === 0 ? resolve() : reject(new Error("ffmpeg failed:\n" + tail.split("\n").slice(-6).join("\n")));
+    });
   });
 }
 
@@ -529,7 +545,26 @@ app.put("/api/projects/:id", requireAuth, (req, res) => {
 app.delete("/api/projects/:id", requireAuth, async (req, res) => {
   try {
     const id = req.params.id;
+    let videoR2Key = null;
+    let exportR2Key = null;
+    try {
+      if (fs.existsSync(projFile(id))) {
+        const meta = load(id);
+        videoR2Key = meta.videoR2Key || null;
+        exportR2Key = meta.exportR2Key || null;
+      }
+    } catch {}
+
     try { fs.rmSync(projDir(id), { recursive: true, force: true }); } catch {}
+
+    if (r2Configured) {
+      await Promise.allSettled([
+        deleteProjectFromR2(id),
+        videoR2Key ? deleteFromR2(videoR2Key) : Promise.resolve(),
+        exportR2Key ? deleteFromR2(exportR2Key) : Promise.resolve(),
+      ]);
+    }
+
     if (process.env.SUPABASE_URL) {
       await supabase.from("projects").delete().eq("id", id);
     }
@@ -845,6 +880,10 @@ async function transcribe(id, targetLang = "auto", userId = null, durationSec = 
     hinglishFailed,
     bengalishFailed,
   });
+
+  // Clean up temporary transcription files immediately
+  try { fs.rmSync(audio, { force: true }); } catch {}
+  try { fs.rmSync(outDir, { recursive: true, force: true }); } catch {}
 }
 
 // ---------- retry Hinglish transliteration without re-running Sarvam ----------
@@ -944,24 +983,26 @@ app.post("/api/projects/:id/retry-bengalish", requireAuth, async (req, res) => {
 // ---------- export (burn captions into video) ----------
 app.post("/api/projects/:id/export", requireAuth, (req, res) => {
   const p = load(req.params.id);
-  const { width, height, duration, style, crop, force } = req.body;
+  const { width, height, duration, style, crop } = req.body;
   if (!width || !height) return res.status(400).json({ error: "Missing video dimensions." });
 
-  // Only skip if an export is actively running in this process and not forced
-  if (activeExports.has(p.id) && !force) return res.json(p);
+  // Prevent duplicate concurrent FFmpeg jobs on the same project
+  if (activeExports.has(p.id)) return res.json(withMediaToken(p));
 
   activeExports.add(p.id);
-  res.json(update(p.id, {
+  res.json(withMediaToken(update(p.id, {
     status: "exporting",
     progress: 0,
     error: null,
     style: style || p.style,
     crop: crop || p.crop
-  }));
+  })));
 
   (async () => {
+    const dir = projDir(p.id);
+    const assFile = path.join(dir, "captions.ass");
+    const out = "captioned.mp4";
     try {
-      const dir = projDir(p.id);
       const fresh = load(p.id);
 
       // Ensure video file is downloaded locally before running FFmpeg (handles ephemeral Render restarts)
@@ -986,8 +1027,7 @@ app.post("/api/projects/:id/export", requireAuth, (req, res) => {
         }
       }
 
-      fs.writeFileSync(path.join(dir, "captions.ass"), buildAss(fresh.captions, fresh.style, assWidth, assHeight));
-      const out = "captioned.mp4";
+      fs.writeFileSync(assFile, buildAss(fresh.captions, fresh.style, assWidth, assHeight));
 
       const fontsDir = path.resolve(__dirname, "fonts");
       const fontconfigDir = path.resolve(__dirname, "fontconfig");
@@ -1050,11 +1090,30 @@ app.post("/api/projects/:id/export", requireAuth, (req, res) => {
       }
       vfFilters.push(`ass=filename=captions.ass:fontsdir=${relFontsDir}`);
 
+      let lastPct = -1;
+      let lastTick = 0;
+      const exportStartMs = Date.now();
+      const timeoutMs = Math.max(240_000, Math.round((Number(duration) || 60) * 15_000));
+
       await runFfmpeg(
-        ["-i", fresh.video, "-vf", vfFilters.join(","), "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out],
-        { cwd: dir, duration, onProgress: (progress) => update(p.id, { progress }) }
+        ["-i", fresh.video, "-vf", vfFilters.join(","), "-c:v", "libx264", "-preset", "superfast", "-crf", "20",
+         "-threads", "2", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out],
+        {
+          cwd: dir,
+          duration,
+          timeoutMs,
+          onProgress: (progress) => {
+            const now = Date.now();
+            if (progress >= lastPct + 5 || now - lastTick >= 1500) {
+              lastPct = progress;
+              lastTick = now;
+              update(p.id, { progress }, { syncRemote: false });
+            }
+          }
+        }
       );
+      console.log(`Export FFmpeg finished for ${p.id} in ${((Date.now() - exportStartMs) / 1000).toFixed(1)}s`);
+
       let exportUrl = null;
       let exportR2Key = null;
       if (r2Configured) {
@@ -1068,6 +1127,7 @@ app.post("/api/projects/:id/export", requireAuth, (req, res) => {
           console.warn("Failed to upload export to R2:", r2Err.message);
         }
       }
+
       update(p.id, {
         status: "ready",
         progress: 100,
@@ -1076,10 +1136,16 @@ app.post("/api/projects/:id/export", requireAuth, (req, res) => {
         exportUrl,
         exportedAt: Date.now()
       });
+
+      // Remove duplicate local export file once safely stored in R2
+      if (exportUrl) {
+        try { fs.rmSync(path.join(dir, out), { force: true }); } catch {}
+      }
     } catch (err) {
       console.error("Export failed:", err.message);
       update(p.id, { status: "ready", error: "Export failed: " + err.message });
     } finally {
+      try { fs.rmSync(assFile, { force: true }); } catch {}
       activeExports.delete(p.id);
     }
   })();
@@ -1096,6 +1162,13 @@ app.get("/api/projects/:id/download", requireAuthOrMediaToken, async (req, res) 
 
   if (p && p.exportUrl) {
     return res.redirect(p.exportUrl);
+  }
+
+  if (p && p.exportR2Key && r2Configured) {
+    try {
+      const signed = await getDownloadPresignedUrl(p.exportR2Key, 3600);
+      return res.redirect(signed);
+    } catch {}
   }
 
   // Fallback to Supabase if local metadata or disk file was cleared on ephemeral container restart
@@ -1149,6 +1222,107 @@ async function resetInterruptedJobs() {
   }
 }
 resetInterruptedJobs().catch((err) => console.warn("Reset jobs error:", err.message));
+
+// ---------- Automatic Storage Cleanup Sweeper ----------
+const ABANDONED_TTL_MS = Math.max(1, Number(process.env.ABANDONED_TTL_HOURS) || 24) * 3600 * 1000;
+const PROJECT_TTL_MS = Math.max(1, Number(process.env.PROJECT_TTL_DAYS) || 7) * 24 * 3600 * 1000;
+const LOCAL_CACHE_MS = Math.max(1, Number(process.env.LOCAL_CACHE_HOURS) || 4) * 3600 * 1000;
+
+async function cleanupOldStorage() {
+  const now = Date.now();
+  let purgedProjects = 0;
+  let prunedLocalFiles = 0;
+
+  try {
+    // 1. Clean expired projects in Supabase + R2 + local disk
+    if (process.env.SUPABASE_URL) {
+      const { data: rows, error } = await supabase
+        .from("projects")
+        .select("id, status, updated_at, created_at, video_storage_path, export_file_url");
+      if (!error && rows) {
+        for (const row of rows) {
+          if (activeExports.has(row.id)) continue;
+          const lastTouch = new Date(row.updated_at || row.created_at).getTime();
+          if (!Number.isFinite(lastTouch)) continue;
+          const age = now - lastTouch;
+          const isAbandoned = row.status === "uploaded" || row.status === "error";
+          if ((isAbandoned && age > ABANDONED_TTL_MS) || age > PROJECT_TTL_MS) {
+            try { fs.rmSync(projDir(row.id), { recursive: true, force: true }); } catch {}
+            if (r2Configured) {
+              await Promise.allSettled([
+                deleteProjectFromR2(row.id),
+                row.video_storage_path ? deleteFromR2(row.video_storage_path) : Promise.resolve(),
+              ]);
+            }
+            await supabase.from("projects").delete().eq("id", row.id);
+            purgedProjects++;
+          }
+        }
+      }
+    }
+
+    // 2. Clean stale local disk files and orphan directories
+    for (const id of fs.readdirSync(PROJECTS_DIR)) {
+      if (!validId(id) || activeExports.has(id)) continue;
+      const dir = projDir(id);
+      const pFile = projFile(id);
+      if (!fs.existsSync(pFile)) {
+        try {
+          if (now - fs.statSync(dir).mtimeMs > ABANDONED_TTL_MS) {
+            fs.rmSync(dir, { recursive: true, force: true });
+            purgedProjects++;
+          }
+        } catch {}
+        continue;
+      }
+
+      let meta = null;
+      try { meta = load(id); } catch { continue; }
+      const lastTouch = Math.max(meta.exportedAt || 0, meta.createdAt || 0, fs.statSync(pFile).mtimeMs);
+      const age = now - lastTouch;
+      const isAbandoned = meta.status === "uploaded" || meta.status === "error";
+
+      if ((isAbandoned && age > ABANDONED_TTL_MS) || age > PROJECT_TTL_MS) {
+        try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+        if (r2Configured) {
+          await Promise.allSettled([
+            deleteProjectFromR2(id),
+            meta.videoR2Key ? deleteFromR2(meta.videoR2Key) : Promise.resolve(),
+            meta.exportR2Key ? deleteFromR2(meta.exportR2Key) : Promise.resolve(),
+          ]);
+        }
+        purgedProjects++;
+        continue;
+      }
+
+      // Trim heavy cached local media & temp files after LOCAL_CACHE_MS if backed by R2
+      for (const fname of fs.readdirSync(dir)) {
+        const fpath = path.join(dir, fname);
+        if (fname === "audio.mp3" || fname === "captions.ass" || fname === "stt") {
+          if (!["extracting", "transcribing", "exporting"].includes(meta.status)) {
+            try { fs.rmSync(fpath, { recursive: true, force: true }); prunedLocalFiles++; } catch {}
+          }
+        } else if (r2Configured && meta.videoR2Key && /\.(mp4|mov|webm|mkv|avi)$/i.test(fname)) {
+          try {
+            if (now - fs.statSync(fpath).mtimeMs > LOCAL_CACHE_MS) {
+              fs.rmSync(fpath, { force: true });
+              prunedLocalFiles++;
+            }
+          } catch {}
+        }
+      }
+    }
+
+    if (purgedProjects > 0 || prunedLocalFiles > 0) {
+      console.log(`[Storage Cleanup] Purged ${purgedProjects} expired project(s), pruned ${prunedLocalFiles} cached/temp file(s).`);
+    }
+  } catch (err) {
+    console.warn("[Storage Cleanup] Error:", err.message);
+  }
+}
+
+setTimeout(() => cleanupOldStorage(), 15_000).unref();
+setInterval(() => cleanupOldStorage(), 6 * 3600 * 1000).unref();
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`Caption Studio running at http://localhost:${PORT}`));
