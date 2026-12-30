@@ -7,107 +7,120 @@
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="landing.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="account.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
+  <script>
+    const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+    const defaultBackend = isLocal ? "" : "https://caption-4pos.onrender.com";
+    window.API_BASE = localStorage.getItem("CAPTION_API_BASE") || defaultBackend;
+  </script>
 </head>
 <body>
-  <div class="blueprint-grid"></div>
-
   <!-- Top bar -->
   <header class="account-nav">
     <a href="/" class="brand">
-      <img src="logo.png" alt="Buzy SI Logo" class="brand-logo" />
+      <img src="logo.png" alt="Buzy SI" class="brand-logo" />
       <span class="brand-name">Buzy SI</span>
-      <span class="brand-badge">AUTH</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-sub">Account</span>
     </a>
-    <a href="/" class="btn btn-secondary btn-sm">Enter Studio →</a>
+    <a href="/" id="navStudioLink" class="btn btn-secondary btn-sm" hidden>Back to Studio</a>
   </header>
 
   <main class="account-main">
     <!-- Unauthenticated Auth Card -->
-    <div class="auth-card" id="authBox">
-      <div class="auth-header">
-        <h2 id="authHeading">Sign In to Buzy SI</h2>
-        <p id="authSub">Account mandatory to access video captioning studio.</p>
+    <div class="auth-card" id="authBox" hidden>
+      <!-- Mode switch tabs -->
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tabLogin" role="tab" aria-selected="true" onclick="switchMode('login')">Sign in</button>
+        <button type="button" class="auth-tab" id="tabSignup" role="tab" aria-selected="false" onclick="switchMode('signup')">Create account</button>
       </div>
 
-      <!-- Mode switch tabs -->
-      <div class="auth-tabs">
-        <button class="auth-tab active" id="tabLogin" onclick="switchMode('login')">Sign In</button>
-        <button class="auth-tab" id="tabSignup" onclick="switchMode('signup')">Create Account</button>
+      <div class="auth-header">
+        <h1 id="authHeading">Sign in to Buzy SI</h1>
+        <p id="authSub">Enter your email and password to open the studio.</p>
       </div>
 
       <div class="auth-alert" id="authAlert" hidden></div>
 
       <form id="authForm" onsubmit="handleAuth(event)">
         <div class="form-group">
-          <label>Email Address</label>
-          <input type="email" id="emailInput" required placeholder="name@domain.com" />
+          <label for="emailInput">Email</label>
+          <div class="input-wrap">
+            <input type="email" id="emailInput" required autocomplete="email" placeholder="you@example.com" />
+          </div>
         </div>
 
         <div class="form-group">
-          <label>Password</label>
-          <input type="password" id="passwordInput" required minlength="6" placeholder="At least 6 characters" />
+          <label for="passwordInput">Password</label>
+          <div class="input-wrap">
+            <input type="password" id="passwordInput" class="has-toggle" required minlength="6" autocomplete="current-password" placeholder="••••••••" />
+            <button type="button" class="pw-toggle" id="pwToggleBtn" aria-label="Show password" title="Show password">
+              <svg id="pwEyeIcon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+          <p class="form-hint" id="pwHint" hidden>Minimum 6 characters · Includes 1 free minute on signup</p>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block" id="submitBtn">
-          Sign In to Buzy SI
+        <button type="submit" class="btn btn-primary btn-block auth-submit" id="submitBtn">
+          Sign in
         </button>
       </form>
     </div>
 
     <!-- Authenticated Profile Card -->
     <div class="auth-card" id="profileBox" hidden>
-      <div class="auth-header">
-        <div class="avatar-ring">
-          <img src="logo.png" alt="Avatar" class="avatar-img" />
+      <div class="profile-top">
+        <div class="avatar-chip" id="avatarInitial">U</div>
+        <div class="profile-identity">
+          <h2 id="profileName">Account</h2>
+          <p id="userEmailText" class="user-email-text">user@example.com</p>
         </div>
-        <h2>Buzy SI Account</h2>
-        <p id="userEmailText" class="user-email-badge">user@example.com</p>
       </div>
 
-      <div class="profile-stats">
-        <div class="stat-card">
-          <span class="stat-label">Plan</span>
-          <span class="stat-val">Free Tier Pro</span>
+      <div class="profile-rows">
+        <div class="profile-row">
+          <span class="profile-row-label">Credit balance</span>
+          <span class="profile-row-val" id="accountBalanceVal">--</span>
         </div>
-        <div class="stat-card">
-          <span class="stat-label">Status</span>
-          <span class="stat-val">Active</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">Access</span>
-          <span class="stat-val">Full Studio</span>
+        <div class="profile-row">
+          <span class="profile-row-label">Session</span>
+          <span class="profile-row-val status-pill"><span class="status-dot"></span>Active</span>
         </div>
       </div>
 
       <div class="profile-actions">
-        <a href="/" class="btn btn-primary btn-block">
-          Open Buzy SI Studio
-        </a>
-        <button type="button" class="btn btn-secondary btn-block" onclick="handleSignOut()">
-          Sign Out
-        </button>
+        <a href="/" class="btn btn-primary btn-block">Open Studio</a>
+        <button type="button" class="btn btn-secondary btn-block" onclick="handleSignOut()">Sign out</button>
       </div>
     </div>
   </main>
 
   <script>
-    let mode = new URLSearchParams(window.location.search).get("mode") || "login";
+    let mode = new URLSearchParams(window.location.search).get("mode") === "signup" ? "signup" : "login";
 
     function switchMode(newMode) {
-      mode = newMode;
+      mode = newMode === "signup" ? "signup" : "login";
       const isLogin = mode === "login";
-      document.getElementById("tabLogin").classList.toggle("active", isLogin);
-      document.getElementById("tabSignup").classList.toggle("active", !isLogin);
-      document.getElementById("authHeading").textContent = isLogin ? "Sign In to Buzy SI" : "Create Buzy SI Account";
-      document.getElementById("authSub").textContent = isLogin 
-        ? "Account mandatory to access video captioning studio."
-        : "Join Buzy SI for automated acoustic speech alignment.";
-      document.getElementById("submitBtn").textContent = isLogin ? "Sign In to Buzy SI" : "Create Free Account";
+      const tabLogin = document.getElementById("tabLogin");
+      const tabSignup = document.getElementById("tabSignup");
+      tabLogin.classList.toggle("active", isLogin);
+      tabSignup.classList.toggle("active", !isLogin);
+      tabLogin.setAttribute("aria-selected", String(isLogin));
+      tabSignup.setAttribute("aria-selected", String(!isLogin));
+
+      document.getElementById("authHeading").textContent = isLogin ? "Sign in to Buzy SI" : "Create an account";
+      document.getElementById("authSub").textContent = isLogin
+        ? "Enter your email and password to open the studio."
+        : "Sign up to start captioning videos in the studio.";
+      document.getElementById("passwordInput").setAttribute("autocomplete", isLogin ? "current-password" : "new-password");
+      document.getElementById("pwHint").hidden = isLogin;
+      document.getElementById("submitBtn").textContent = isLogin ? "Sign in" : "Create account";
       hideAlert();
     }
 
@@ -122,6 +135,18 @@
       document.getElementById("authAlert").hidden = true;
     }
 
+    document.getElementById("pwToggleBtn").addEventListener("click", () => {
+      const input = document.getElementById("passwordInput");
+      const btn = document.getElementById("pwToggleBtn");
+      const showing = input.type === "text";
+      input.type = showing ? "password" : "text";
+      btn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+      btn.setAttribute("title", showing ? "Show password" : "Hide password");
+      btn.innerHTML = showing
+        ? `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`
+        : `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`;
+    });
+
     async function handleAuth(e) {
       e.preventDefault();
       hideAlert();
@@ -131,19 +156,19 @@
 
       try {
         btn.disabled = true;
-        btn.textContent = "Connecting…";
+        btn.innerHTML = `<span class="spinner-sm"></span><span>${mode === "login" ? "Signing in…" : "Creating account…"}</span>`;
 
         if (mode === "login") {
           await BuzyAuth.signInWithEmail(email, password);
-          showAlert("Sign in successful! Redirecting to studio…", false);
-          setTimeout(() => { window.location.href = "/"; }, 800);
+          showAlert("Signed in. Opening studio…", false);
+          setTimeout(() => { window.location.href = "/"; }, 400);
         } else {
           const data = await BuzyAuth.signUpWithEmail(email, password);
           if (data.session) {
-            showAlert("Account created! Redirecting to studio…", false);
-            setTimeout(() => { window.location.href = "/"; }, 800);
+            showAlert("Account created. Opening studio…", false);
+            setTimeout(() => { window.location.href = "/"; }, 400);
           } else {
-            showAlert("Account created! You can now sign in.", false);
+            showAlert("Account created. Please check your email or sign in.", false);
             switchMode("login");
           }
         }
@@ -151,7 +176,7 @@
         showAlert(err.message || "Authentication failed. Please check your credentials.");
       } finally {
         btn.disabled = false;
-        btn.textContent = mode === "login" ? "Sign In to Buzy SI" : "Create Free Account";
+        btn.textContent = mode === "login" ? "Sign in" : "Create account";
       }
     }
 
@@ -159,14 +184,48 @@
       await BuzyAuth.signOut();
     }
 
-    // Check existing auth state
+    function formatDuration(sec) {
+      const s = Math.max(0, Math.round(Number(sec) || 0));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${m}m ${String(rem).padStart(2, "0")}s`;
+    }
+
+    async function loadAccountBalance(session) {
+      const el = document.getElementById("accountBalanceVal");
+      if (!el || !session?.access_token) return;
+      try {
+        const res = await fetch(`${window.API_BASE}/api/billing/balance`, {
+          headers: { Authorization: `Bearer ${session.access_token}` }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (typeof data.balanceSeconds === "number") {
+          el.textContent = formatDuration(data.balanceSeconds);
+        }
+      } catch {}
+    }
+
+    // Resolve session cleanly without flashing the wrong card
     (async () => {
       switchMode(mode);
-      const user = await BuzyAuth.getUser();
-      if (user) {
-        document.getElementById("authBox").hidden = true;
-        document.getElementById("profileBox").hidden = false;
-        document.getElementById("userEmailText").textContent = user.email;
+      try {
+        const session = window.BuzyAuth ? await BuzyAuth.getSession() : null;
+        if (session?.user) {
+          const email = session.user.email || "";
+          const handle = email.split("@")[0] || "Account";
+          document.getElementById("avatarInitial").textContent = handle.charAt(0).toUpperCase();
+          document.getElementById("profileName").textContent = handle;
+          document.getElementById("userEmailText").textContent = email;
+          document.getElementById("navStudioLink").hidden = false;
+          document.getElementById("profileBox").hidden = false;
+          loadAccountBalance(session);
+        } else {
+          document.getElementById("authBox").hidden = false;
+        }
+      } catch (e) {
+        console.warn("Session check warning:", e);
+        document.getElementById("authBox").hidden = false;
       }
     })();
   </script>
