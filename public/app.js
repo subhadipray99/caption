@@ -920,7 +920,7 @@ function drawWave() {
   ctx.clearRect(0, 0, w, h);
   if (!state.peaks) return;
   const { rate, peaks } = state.peaks;
-  ctx.fillStyle = "rgba(100, 116, 139, 0.55)";
+  ctx.fillStyle = "rgba(118, 128, 255, 0.48)";
   const x0 = tlScroll.scrollLeft;
   for (let x = 0; x < w; x++) {
     const t0 = (x0 + x) / state.pps, t1 = (x0 + x + 1) / state.pps;
