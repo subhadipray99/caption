@@ -536,7 +536,7 @@ function applyStatus(p) {
   } else if (p?.error && status === "ready") {
     exportEl.textContent = p.error;
   } else if (p?.exportFile && status === "ready") {
-    exportEl.innerHTML = `<button type="button" class="btn btn-secondary btn-xs" id="viewExportBtn" style="padding:2px 8px;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>View & Download Video</span></button>`;
+    exportEl.innerHTML = `<button type="button" class="btn btn-secondary btn-xs" id="viewExportBtn"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>View Export</span></button>`;
     const viewBtn = $("#viewExportBtn");
     if (viewBtn) {
       viewBtn.onclick = () => openExportModal(p);
@@ -920,7 +920,7 @@ function drawWave() {
   ctx.clearRect(0, 0, w, h);
   if (!state.peaks) return;
   const { rate, peaks } = state.peaks;
-  ctx.fillStyle = "#2563eb";
+  ctx.fillStyle = "rgba(100, 116, 139, 0.55)";
   const x0 = tlScroll.scrollLeft;
   for (let x = 0; x < w; x++) {
     const t0 = (x0 + x) / state.pps, t1 = (x0 + x + 1) / state.pps;
@@ -2041,8 +2041,8 @@ function openExportModal(p = state.current) {
     newTabBtn.href = exportUrl;
   }
 
-  // Pre-filled viral message about Buzy SI
-  const shareText = "Have you tried Buzy SI? 🚀 It automatically adds viral captions, highlights, and animations to videos in seconds! Check it out:";
+  // Pre-filled share copy
+  const shareText = "Have you tried Buzy SI? Makes adding word-timed captions to videos quick and clean.";
   const shareUrl = "https://buzy.si";
   const fullShareMessage = `${shareText} ${shareUrl}`;
 
@@ -2082,7 +2082,7 @@ function openExportModal(p = state.current) {
       try {
         await navigator.clipboard.writeText(fullShareMessage);
         copyBtn.classList.add("copied");
-        if (copyText) copyText.textContent = "Copied! 👍";
+        if (copyText) copyText.textContent = "Copied";
         toast("Share message copied to clipboard!");
         setTimeout(() => {
           copyBtn.classList.remove("copied");

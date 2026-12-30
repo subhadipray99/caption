@@ -74,7 +74,8 @@
     <a href="/" class="brand" style="text-decoration: none; color: inherit;">
       <img src="logo.png" alt="Buzy SI Logo" class="brand-logo-img" />
       <span class="brand-text">Buzy SI</span>
-      <span class="badge-tag">STUDIO</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-sub">Studio</span>
     </a>
 
     <div class="project-title" id="projectTitle"></div>
@@ -82,7 +83,7 @@
     <div class="top-actions">
       <span class="export-status" id="exportStatus"></span>
       <button class="btn btn-secondary btn-sm credit-pill" id="creditBtn" title="Minutes & seconds balance. Click to recharge.">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" stroke="none" style="color: #ffd60a; flex-shrink: 0;">
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" stroke="none">
           <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
         </svg>
         <span id="creditBalanceText">--m --s</span>
@@ -234,46 +235,46 @@
     <section class="panel" data-panel="style">
       <!-- Style Presets -->
       <div class="preset-box">
-        <label class="panel-subhead">VIRAL STYLE PRESETS</label>
+        <label class="panel-subhead">Presets</label>
         <div class="presets-row">
-          <button type="button" class="preset-chip active" data-preset="hormozi" title="Punchy viral TikTok/Reels style">
-            <span class="preset-tag" style="background:#000; color:#ffd60a; border:1px solid #ffd60a;">HORMOZI</span>
-            <span class="preset-name">Viral Reel</span>
+          <button type="button" class="preset-chip active" data-preset="hormozi" title="Bold high-contrast captions">
+            <span class="preset-swatch" style="background:#18181b; color:#ffd60a; font-family:'Montserrat',sans-serif;">Aa</span>
+            <span class="preset-name">Bold</span>
           </button>
-          <button type="button" class="preset-chip" data-preset="minimal" title="Clean modern influencer style">
-            <span class="preset-tag" style="background:#e2e8f0; color:#0f172a;">CLEAN</span>
+          <button type="button" class="preset-chip" data-preset="minimal" title="Clean minimal captions">
+            <span class="preset-swatch" style="background:#f4f4f5; color:#18181b; border:1px solid #d4d4d8; font-family:'Montserrat',sans-serif;">Aa</span>
             <span class="preset-name">Minimal</span>
           </button>
-          <button type="button" class="preset-chip" data-preset="cyber" title="Futuristic neon coder vibe">
-            <span class="preset-tag" style="background:#09090b; color:#00ffcc;">CYBER</span>
-            <span class="preset-name">Neon Pop</span>
+          <button type="button" class="preset-chip" data-preset="cyber" title="High-contrast cyan accent">
+            <span class="preset-swatch" style="background:#09090b; color:#00ffcc; font-family:'JetBrains Mono',monospace;">Aa</span>
+            <span class="preset-name">Mono</span>
           </button>
-          <button type="button" class="preset-chip" data-preset="cinematic" title="Luxury cinematic storytelling">
-            <span class="preset-tag" style="background:#1e1b4b; color:#fbbf24; font-style:italic;">CINEMA</span>
-            <span class="preset-name">Story</span>
+          <button type="button" class="preset-chip" data-preset="cinematic" title="Editorial serif style">
+            <span class="preset-swatch" style="background:#1c1917; color:#fbbf24; font-family:'Playfair Display',serif; font-style:italic;">Aa</span>
+            <span class="preset-name">Serif</span>
           </button>
-          <button type="button" class="preset-chip" data-preset="boxed" title="Solid background pill for high contrast">
-            <span class="preset-tag" style="background:#18181b; color:#ffffff;">BOXED</span>
-            <span class="preset-name">Pill Bar</span>
+          <button type="button" class="preset-chip" data-preset="boxed" title="Solid background pill for contrast">
+            <span class="preset-swatch" style="background:#27272a; color:#ffffff; font-family:'Poppins',sans-serif;">Aa</span>
+            <span class="preset-name">Boxed</span>
           </button>
         </div>
       </div>
 
       <!-- Typography -->
-      <label class="panel-subhead" style="margin-top:14px;">TYPOGRAPHY & FONT</label>
+      <label class="panel-subhead" style="margin-top:14px;">Typography</label>
       <div class="field">
         <label>Font Family</label>
         <div class="select-wrap">
           <select id="sFont">
-            <optgroup label="Viral Social / Shorts">
-              <option value="Montserrat" selected>Montserrat (Modern Clean)</option>
-              <option value="Anton">Anton (Bold Viral Punch)</option>
-              <option value="Bebas Neue">Bebas Neue (Tall Condensed)</option>
-              <option value="Poppins">Poppins (Friendly Geometric)</option>
-              <option value="Rubik">Rubik (Heavy Punchy)</option>
-              <option value="Oswald">Oswald (Classic YouTube)</option>
+            <optgroup label="Display & Shorts">
+              <option value="Montserrat" selected>Montserrat</option>
+              <option value="Anton">Anton</option>
+              <option value="Bebas Neue">Bebas Neue</option>
+              <option value="Poppins">Poppins</option>
+              <option value="Rubik">Rubik</option>
+              <option value="Oswald">Oswald</option>
             </optgroup>
-            <optgroup label="Modern Sans & UI">
+            <optgroup label="Sans & UI">
               <option value="Plus Jakarta Sans">Plus Jakarta Sans</option>
               <option value="Geist">Geist</option>
               <option value="Arial">Arial</option>
@@ -285,11 +286,11 @@
               <option value="Noto Sans Bengali">Noto Sans Bengali (Bengali / Bangla)</option>
               <option value="Nirmala UI">Nirmala UI</option>
             </optgroup>
-            <optgroup label="Display, Mono & Serif">
-              <option value="Impact">Impact (Classic Meme)</option>
-              <option value="JetBrains Mono">JetBrains Mono (Tech/Code)</option>
-              <option value="Playfair Display">Playfair Display (Cinematic)</option>
-              <option value="Georgia">Georgia (Editorial)</option>
+            <optgroup label="Serif & Monospace">
+              <option value="Impact">Impact</option>
+              <option value="JetBrains Mono">JetBrains Mono</option>
+              <option value="Playfair Display">Playfair Display</option>
+              <option value="Georgia">Georgia</option>
             </optgroup>
           </select>
         </div>
@@ -360,18 +361,18 @@
 
       <!-- Stroke / Outline -->
       <div class="field" id="fOutline">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
           <label style="margin:0;">Stroke Width <output id="oOutline"></output></label>
-          <input type="color" id="sOutlineColor" title="Stroke Outline Color" style="width:24px; height:24px; padding:0; border:none; cursor:pointer;" />
+          <input type="color" id="sOutlineColor" title="Stroke Outline Color" />
         </div>
         <input type="range" id="sOutline" min="0" max="16" />
       </div>
 
       <!-- Shadow & Glow -->
       <div class="field" id="fShadow">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-          <label style="margin:0;">Drop Shadow / Glow <output id="oShadow"></output></label>
-          <input type="color" id="sShadowColor" title="Shadow Color" style="width:24px; height:24px; padding:0; border:none; cursor:pointer;" />
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <label style="margin:0;">Drop Shadow <output id="oShadow"></output></label>
+          <input type="color" id="sShadowColor" title="Shadow Color" />
         </div>
         <input type="range" id="sShadow" min="0" max="16" />
       </div>
@@ -479,7 +480,7 @@
           <span>Frame Area:</span>
           <strong id="cropAreaLabel">100%</strong>
         </div>
-        <p class="crop-info-hint">💡 Drag the frame directly over the video player or use the sliders above to adjust framing. Exported video and subtitles will crop to this framing.</p>
+        <p class="crop-info-hint">Drag the crop frame on the preview or adjust sliders above. Exported video and captions fit this frame.</p>
       </div>
     </section>
   </aside>
@@ -546,28 +547,28 @@
       <div class="tl-sep"></div>
 
       <div class="btn-group">
-        <button class="btn btn-secondary btn-xs" id="addBtn" title="Add subtitle at playhead (A)">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+        <button class="btn btn-ghost btn-xs" id="addBtn" title="Add subtitle at playhead (A)">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
           <span>Add</span>
         </button>
-        <button class="btn btn-secondary btn-xs" id="splitBtn" title="Split subtitle at playhead (S)">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+        <button class="btn btn-ghost btn-xs" id="splitBtn" title="Split subtitle at playhead (S)">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
           <span>Split</span>
         </button>
-        <button class="btn btn-secondary btn-xs" id="mergeBtn" title="Merge with next subtitle (M)">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6 4-4 4 4"/><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22"/><path d="m20 22-5-5"/></svg>
+        <button class="btn btn-ghost btn-xs" id="mergeBtn" title="Merge with next subtitle (M)">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6 4-4 4 4"/><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22"/><path d="m20 22-5-5"/></svg>
           <span>Merge</span>
         </button>
-        <button class="btn btn-secondary btn-xs" id="deleteBtn" title="Delete selected (Del)">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+        <button class="btn btn-ghost btn-xs" id="deleteBtn" title="Delete selected (Del)">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
           <span>Delete</span>
         </button>
-        <button class="btn btn-secondary btn-xs" id="undoBtn" title="Undo change (Ctrl+Z)">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        <button class="btn btn-ghost btn-xs" id="undoBtn" title="Undo change (Ctrl+Z)">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
           <span>Undo</span>
         </button>
-        <button class="btn btn-secondary btn-xs" id="retryBtn" hidden title="Re-transcribe speech">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        <button class="btn btn-ghost btn-xs" id="retryBtn" hidden title="Re-transcribe speech">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
           <span>Retry</span>
         </button>
       </div>
@@ -803,8 +804,8 @@
             </svg>
           </div>
           <div>
-            <h3 class="export-title">Your Video is Ready! 🎉</h3>
-            <p class="export-subtitle">Rendered in full HD with animated captions.</p>
+            <h3 class="export-title">Export complete</h3>
+            <p class="export-subtitle">Your captioned video is ready to preview or download.</p>
           </div>
         </div>
         <button type="button" class="export-close-btn" id="closeExportModalBtn" aria-label="Close dialog">
@@ -843,15 +844,19 @@
       <!-- Share with the World Section -->
       <div class="share-world-section">
         <div class="share-world-header">
-          <span class="share-world-icon">🌍</span>
+          <span class="share-world-icon">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+          </span>
           <div>
-            <h4 class="share-world-title">Share with the world</h4>
-            <p class="share-world-subtitle">Loved creating this? Spread the word about Buzy SI!</p>
+            <h4 class="share-world-title">Share Buzy SI</h4>
+            <p class="share-world-subtitle">Enjoying the editor? Recommend it to others.</p>
           </div>
         </div>
 
         <div class="share-quote-box">
-          <span class="share-quote-text">“Have you tried Buzy SI? 🚀 It automatically adds viral captions, highlights, and animations to videos in seconds! Check it out: https://buzy.si”</span>
+          <span class="share-quote-text">Have you tried Buzy SI? Makes adding word-timed captions to videos quick and clean. https://buzy.si</span>
         </div>
 
         <div class="social-share-grid">
