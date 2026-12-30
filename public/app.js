@@ -193,6 +193,9 @@ async function api(path, opts = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401 && data.code === "AUTH_REQUIRED") {
+      window.location.href = "/account?mode=login";
+    }
     const err = new Error(data.error || res.statusText);
     err.status = res.status;
     err.code = data.code;
@@ -350,11 +353,21 @@ async function uploadFile(file) {
   const fd = new FormData();
   fd.append("video", file);
   const xhr = new XMLHttpRequest();
-  xhr.open("POST", "/api/projects");
+  xhr.open("POST", `${API_BASE}/api/projects`);
+  try {
+    const session = await BuzyAuth.getSession();
+    if (session?.access_token) {
+      xhr.setRequestHeader("Authorization", `Bearer ${session.access_token}`);
+    }
+  } catch {}
   xhr.upload.onprogress = (e) => { if (e.lengthComputable) barFill.style.width = (e.loaded / e.total) * 100 + "%"; };
   xhr.onload = async () => {
     bar.hidden = true;
     barFill.style.width = "0";
+    if (xhr.status === 401) {
+      window.location.href = "/account?mode=login";
+      return;
+    }
     if (xhr.status !== 200) return toast("Upload failed");
     const p = JSON.parse(xhr.responseText);
     await loadProjects();
@@ -392,7 +405,9 @@ async function openProject(id) {
   state.lastExportedAt = p.exportedAt || null;
   $("#stageEmpty").hidden = true;
   player.hidden = false;
-  video.src = p.videoUrl || `${API_BASE}/api/projects/${id}/video`;
+  const mt = p.mediaToken || state.current?.mediaToken;
+  const mtQuery = mt ? `?mt=${encodeURIComponent(mt)}` : "";
+  video.src = p.videoUrl || `${API_BASE}/api/projects/${id}/video${mtQuery}`;
   $("#projectTitle").innerHTML = "";
   const b = document.createElement("b");
   b.textContent = p.name;
@@ -2000,7 +2015,10 @@ function openExportModal(p = state.current) {
   const modal = $("#exportSuccessModal");
   if (!modal || !p) return;
 
-  const exportUrl = p.exportUrl || `${API_BASE}/api/projects/${p.id}/download`;
+  const mt = p.mediaToken || state.current?.mediaToken;
+  const mtQuery = mt ? `?mt=${encodeURIComponent(mt)}` : "";
+  const downloadUrl = `${API_BASE}/api/projects/${p.id}/download${mtQuery}`;
+  const exportUrl = p.exportUrl || downloadUrl;
   const exportVideo = $("#exportModalVideo");
   if (exportVideo) {
     if (exportVideo.src !== exportUrl) {
@@ -2012,7 +2030,7 @@ function openExportModal(p = state.current) {
   // Configure Download Button
   const dlBtn = $("#downloadExportBtn");
   if (dlBtn) {
-    dlBtn.href = `${API_BASE}/api/projects/${p.id}/download`;
+    dlBtn.href = downloadUrl;
     const baseName = (p.name || "video").replace(/\.[^.]+$/, "");
     dlBtn.setAttribute("download", `${baseName}_captioned.mp4`);
   }
@@ -2112,10 +2130,17 @@ function initExportModal() {
 }
 
 // ---------------- boot ----------------
-syncStyleControls();
-syncCropControls();
-initCrop();
-initBilling();
-initExportModal();
-loadUserBalance();
-loadProjects().then(() => { if (state.projects[0]) openProject(state.projects[0].id); });
+(async () => {
+  if (window.__buzyAuthPromise) {
+    const user = await window.__buzyAuthPromise;
+    if (!user) return;
+  }
+  document.body?.classList.remove("auth-checking");
+  syncStyleControls();
+  syncCropControls();
+  initCrop();
+  initBilling();
+  initExportModal();
+  loadUserBalance();
+  loadProjects().then(() => { if (state.projects[0]) openProject(state.projects[0].id); });
+})();

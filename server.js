@@ -55,7 +55,52 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: "5mb" }));
 app.get("/health", (req, res) => res.status(200).json({ status: "ok", uptime: process.uptime(), timestamp: Date.now() }));
 app.get("/favicon.ico", (req, res) => res.status(204).end());
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
+
+const authEnabled = () => Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+const MEDIA_SECRET = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SARVAM_API_KEY || crypto.randomBytes(32).toString("hex");
+
+function signMediaToken(projectId, ttlSec = 3600) {
+  const exp = Math.floor(Date.now() / 1000) + ttlSec;
+  const sig = crypto.createHmac("sha256", MEDIA_SECRET).update(`${projectId}:${exp}`).digest("hex");
+  return `${exp}.${sig}`;
+}
+
+function verifyMediaToken(projectId, token) {
+  if (!token || typeof token !== "string") return false;
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const [expStr, sig] = parts;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false;
+  const expected = crypto.createHmac("sha256", MEDIA_SECRET).update(`${projectId}:${exp}`).digest("hex");
+  const a = Buffer.from(sig, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+const withMediaToken = (p) => (p ? { ...p, mediaToken: signMediaToken(p.id) } : p);
+
+async function requireAuth(req, res, next) {
+  if (!authEnabled()) return next();
+  const user = await getAuthUser(req);
+  if (!user) {
+    return res.status(401).json({
+      error: "Authentication required. Please sign in or create an account.",
+      code: "AUTH_REQUIRED",
+    });
+  }
+  req.user = user;
+  next();
+}
+
+async function requireAuthOrMediaToken(req, res, next) {
+  if (!authEnabled()) return next();
+  if (req.params.id && verifyMediaToken(req.params.id, req.query.mt)) {
+    return next();
+  }
+  return requireAuth(req, res, next);
+}
 
 // ---------- project helpers ----------
 const projDir = (id) => path.join(PROJECTS_DIR, id);
@@ -241,7 +286,7 @@ const upload = multer({
 });
 
 // Pre-signed direct upload URL generator (Client -> Cloudflare R2 directly)
-app.post("/api/uploads/presign", async (req, res) => {
+app.post("/api/uploads/presign", requireAuth, async (req, res) => {
   try {
     const { filename, contentType } = req.body || {};
     const ext = (path.extname(filename || "") || ".mp4").toLowerCase();
@@ -270,7 +315,7 @@ app.post("/api/uploads/presign", async (req, res) => {
 });
 
 // Create project from direct R2 upload
-app.post("/api/projects/from-r2", async (req, res) => {
+app.post("/api/projects/from-r2", requireAuth, async (req, res) => {
   try {
     const { id, name, key, publicUrl } = req.body;
     if (!id || !key) return res.status(400).json({ error: "id and key required" });
@@ -302,14 +347,14 @@ app.post("/api/projects/from-r2", async (req, res) => {
       exportFile: null,
     };
     save(p);
-    res.json(p);
+    res.json(withMediaToken(p));
   } catch (err) {
     console.error("Failed to create project from R2:", err);
     res.status(500).json({ error: "Failed to finalize R2 upload: " + err.message });
   }
 });
 
-app.post("/api/projects", upload.single("video"), async (req, res) => {
+app.post("/api/projects", requireAuth, upload.single("video"), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "Please drop a video file." });
   const p = {
     id: req.projectId,
@@ -343,10 +388,10 @@ app.post("/api/projects", upload.single("video"), async (req, res) => {
   }
 
   save(p);
-  res.json(p);
+  res.json(withMediaToken(p));
 });
 
-app.get("/api/projects", async (req, res) => {
+app.get("/api/projects", requireAuth, async (req, res) => {
   try {
     const list = fs
       .readdirSync(PROJECTS_DIR)
@@ -385,7 +430,7 @@ app.get("/api/projects", async (req, res) => {
     }
 
     list.sort((a, b) => b.createdAt - a.createdAt);
-    res.json(list);
+    res.json(list.map(withMediaToken));
   } catch (err) {
     console.warn("GET /api/projects error:", err.message);
     res.json([]);
@@ -397,7 +442,7 @@ app.param("id", (req, res, next, id) => {
   next();
 });
 
-app.get("/api/projects/:id", async (req, res) => {
+app.get("/api/projects/:id", requireAuth, async (req, res) => {
   const id = req.params.id;
   let p = null;
   if (fs.existsSync(projFile(id))) {
@@ -440,17 +485,17 @@ app.get("/api/projects/:id", async (req, res) => {
     });
   }
 
-  return res.json(p);
+  return res.json(withMediaToken(p));
 });
 
-app.post("/api/projects/:id/reset-status", (req, res) => {
+app.post("/api/projects/:id/reset-status", requireAuth, (req, res) => {
   const id = req.params.id;
   activeExports.delete(id);
   const p = update(id, { status: "ready", progress: 0, error: null });
-  res.json(p);
+  res.json(withMediaToken(p));
 });
 
-app.get("/api/projects/:id/video", async (req, res) => {
+app.get("/api/projects/:id/video", requireAuthOrMediaToken, async (req, res) => {
   const p = fs.existsSync(projFile(req.params.id)) ? load(req.params.id) : null;
   if (p && p.videoUrl) return res.redirect(p.videoUrl);
   try {
@@ -462,7 +507,7 @@ app.get("/api/projects/:id/video", async (req, res) => {
   res.status(404).json({ error: "Video not found" });
 });
 
-app.get("/api/projects/:id/peaks", (req, res) => {
+app.get("/api/projects/:id/peaks", requireAuth, (req, res) => {
   const f = path.join(projDir(req.params.id), "peaks.json");
   if (fs.existsSync(f)) {
     return res.sendFile(f);
@@ -471,7 +516,7 @@ app.get("/api/projects/:id/peaks", (req, res) => {
   res.json({ rate: 100, peaks: [] });
 });
 
-app.put("/api/projects/:id", (req, res) => {
+app.put("/api/projects/:id", requireAuth, (req, res) => {
   const current = load(req.params.id);
   const transcribing = ["uploaded", "extracting", "transcribing"].includes(current.status);
   const patch = {};
@@ -481,7 +526,7 @@ app.put("/api/projects/:id", (req, res) => {
   res.json(update(req.params.id, patch));
 });
 
-app.delete("/api/projects/:id", async (req, res) => {
+app.delete("/api/projects/:id", requireAuth, async (req, res) => {
   try {
     const id = req.params.id;
     try { fs.rmSync(projDir(id), { recursive: true, force: true }); } catch {}
@@ -803,7 +848,7 @@ async function transcribe(id, targetLang = "auto", userId = null, durationSec = 
 }
 
 // ---------- retry Hinglish transliteration without re-running Sarvam ----------
-app.post("/api/projects/:id/retry-hinglish", async (req, res) => {
+app.post("/api/projects/:id/retry-hinglish", requireAuth, async (req, res) => {
   const p = load(req.params.id);
   if (!p) return res.status(404).json({ error: "Project not found" });
   if (!p.captions || !p.captions.length) {
@@ -850,7 +895,7 @@ app.post("/api/projects/:id/retry-hinglish", async (req, res) => {
 });
 
 // ---------- retry Bengalish transliteration without re-running Sarvam ----------
-app.post("/api/projects/:id/retry-bengalish", async (req, res) => {
+app.post("/api/projects/:id/retry-bengalish", requireAuth, async (req, res) => {
   const p = load(req.params.id);
   if (!p) return res.status(404).json({ error: "Project not found" });
   if (!p.captions || !p.captions.length) {
@@ -897,7 +942,7 @@ app.post("/api/projects/:id/retry-bengalish", async (req, res) => {
 });
 
 // ---------- export (burn captions into video) ----------
-app.post("/api/projects/:id/export", (req, res) => {
+app.post("/api/projects/:id/export", requireAuth, (req, res) => {
   const p = load(req.params.id);
   const { width, height, duration, style, crop, force } = req.body;
   if (!width || !height) return res.status(400).json({ error: "Missing video dimensions." });
@@ -1040,7 +1085,7 @@ app.post("/api/projects/:id/export", (req, res) => {
   })();
 });
 
-app.get("/api/projects/:id/download", async (req, res) => {
+app.get("/api/projects/:id/download", requireAuthOrMediaToken, async (req, res) => {
   const p = fs.existsSync(projFile(req.params.id)) ? load(req.params.id) : null;
   const base = p && p.name ? path.parse(p.name).name : "video";
   const localFile = p && p.exportFile ? path.join(projDir(p.id), p.exportFile) : null;

@@ -9,15 +9,50 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=JetBrains+Mono:wght@500;700&family=Montserrat:wght@600;700;800;900&family=Noto+Sans+Bengali:wght@600;700;800;900&family=Noto+Sans+Devanagari:wght@600;700;800;900&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@600;700;800&family=Rubik:wght@600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css" />
+  <style>
+    body.auth-checking > *:not(#authGateOverlay) { visibility: hidden; }
+    #authGateOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: #f8fafc;
+      color: #090d16;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    body:not(.auth-checking) #authGateOverlay { display: none; }
+  </style>
   <!-- Supabase & Auth Guard -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script>
     // Mandatory Auth Guard: Redirect to account login if not authenticated
-    (async () => {
-      const user = await BuzyAuth.requireAuth("/account.html?mode=login");
-      if (user && document.getElementById("userPill")) {
-        document.getElementById("userPill").textContent = user.email.split("@")[0];
+    window.__buzyAuthPromise = (async () => {
+      try {
+        if (!window.BuzyAuth) {
+          window.location.href = "/account?mode=login";
+          return null;
+        }
+        const user = await BuzyAuth.requireAuth("/account?mode=login");
+        if (!user) return null;
+        const setAuthUi = () => {
+          const pill = document.getElementById("userPill");
+          if (pill) pill.textContent = user.email.split("@")[0];
+          document.body?.classList.remove("auth-checking");
+        };
+        if (document.body) setAuthUi();
+        else document.addEventListener("DOMContentLoaded", setAuthUi);
+        return user;
+      } catch (e) {
+        console.warn("Auth check warning:", e);
+        window.location.href = "/account?mode=login";
+        return null;
       }
     })();
 
@@ -27,7 +62,11 @@
     window.API_BASE = localStorage.getItem("CAPTION_API_BASE") || defaultBackend;
   </script>
 </head>
-<body>
+<body class="auth-checking">
+  <div id="authGateOverlay">
+    <div class="spinner"></div>
+    <span>Checking session…</span>
+  </div>
   <!-- Header / Topbar -->
   <header class="topbar">
     <a href="/" class="brand" style="text-decoration: none; color: inherit;">
