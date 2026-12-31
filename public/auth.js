@@ -7,6 +7,13 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 // Shared cookie storage helper across root domain (.buzy.si)
 const isCustomDomain = typeof location !== "undefined" && location.hostname.endsWith("buzy.si");
 const cookieDomain = isCustomDomain ? ".buzy.si" : undefined;
+const AUTH_FLAG_COOKIE = "buzy_logged_in";
+
+function writeCookie(name, val, maxAgeSec) {
+  const domainStr = cookieDomain ? `; domain=${cookieDomain}` : "";
+  const secureStr = typeof location !== "undefined" && location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${name}=${val}; path=/; max-age=${maxAgeSec}; SameSite=Lax${domainStr}${secureStr}`;
+}
 
 // Safe cookie + localStorage adapter
 const safeStorage = {
@@ -28,10 +35,13 @@ const safeStorage = {
   setItem: (key, value) => {
     try {
       localStorage.setItem(key, value);
-      // Only set cookie if within safe boundary to prevent browser 4096-byte truncation
-      if (value && value.length < 3500) {
-        const domainStr = cookieDomain ? `; domain=${cookieDomain}` : "";
-        document.cookie = `${key}=${encodeURIComponent(value)}; path=/; max-age=2592000; SameSite=Lax${domainStr}`;
+      if (key.includes("-auth-token") && value) {
+        writeCookie(AUTH_FLAG_COOKIE, "1", 2592000);
+      }
+      const encoded = encodeURIComponent(value || "");
+      // Check encoded byte length so browser never drops cookie at 4096-byte cap
+      if (value && encoded.length < 3800) {
+        writeCookie(key, encoded, 2592000);
       }
     } catch (e) {
       console.warn("[BuzyAuth] storage.setItem error:", e);
@@ -40,8 +50,10 @@ const safeStorage = {
   removeItem: (key) => {
     try {
       localStorage.removeItem(key);
-      const domainStr = cookieDomain ? `; domain=${cookieDomain}` : "";
-      document.cookie = `${key}=; path=/; max-age=0; SameSite=Lax${domainStr}`;
+      writeCookie(key, "", 0);
+      if (key.includes("-auth-token")) {
+        writeCookie(AUTH_FLAG_COOKIE, "", 0);
+      }
     } catch (e) {
       console.warn("[BuzyAuth] storage.removeItem error:", e);
     }
@@ -120,6 +132,7 @@ window.BuzyAuth = {
     try {
       await sb.auth.signOut();
     } catch (e) {}
+    writeCookie(AUTH_FLAG_COOKIE, "", 0);
     window.location.href = "/";
   },
 
@@ -128,3 +141,14 @@ window.BuzyAuth = {
     return sb.auth.onAuthStateChange(callback);
   }
 };
+
+// Backfill the lightweight .buzy.si login flag for users already signed in
+if (sb) {
+  sb.auth.getSession().then(({ data }) => {
+    if (data?.session) {
+      writeCookie(AUTH_FLAG_COOKIE, "1", 2592000);
+    } else {
+      writeCookie(AUTH_FLAG_COOKIE, "", 0);
+    }
+  }).catch(() => {});
+}
