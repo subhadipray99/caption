@@ -131,6 +131,105 @@ const PRESETS = {
     italic: false,
     alignment: "center",
   },
+  punch: {
+    font: "Rubik",
+    size: 76,
+    color: "#FFFFFF",
+    highlight: true,
+    highlightColor: "#FF4D6D",
+    outline: 6,
+    outlineColor: "#000000",
+    background: false,
+    uppercase: true,
+    letterSpacing: 1,
+    lineSpacing: 1.2,
+    wordSpacing: 2,
+    shadow: 2,
+    shadowColor: "#000000",
+    bold: true,
+    italic: false,
+    alignment: "center",
+  },
+  headline: {
+    font: "Bebas Neue",
+    size: 84,
+    color: "#FFFFFF",
+    highlight: true,
+    highlightColor: "#A3E635",
+    outline: 5,
+    outlineColor: "#000000",
+    background: false,
+    uppercase: true,
+    letterSpacing: 2,
+    lineSpacing: 1.15,
+    wordSpacing: 2,
+    shadow: 0,
+    shadowColor: "#000000",
+    bold: true,
+    italic: false,
+    alignment: "center",
+  },
+  documentary: {
+    font: "Oswald",
+    size: 70,
+    color: "#F8FAFC",
+    highlight: true,
+    highlightColor: "#F59E0B",
+    outline: 0,
+    outlineColor: "#000000",
+    background: true,
+    bgColor: "#0F172A",
+    bgOpacity: 0.72,
+    uppercase: true,
+    letterSpacing: 1,
+    lineSpacing: 1.25,
+    wordSpacing: 1,
+    shadow: 0,
+    shadowColor: "#000000",
+    bold: true,
+    italic: false,
+    alignment: "center",
+  },
+  pastel: {
+    font: "Plus Jakarta Sans",
+    size: 64,
+    color: "#18181B",
+    highlight: true,
+    highlightColor: "#5555FF",
+    outline: 0,
+    outlineColor: "#FFFFFF",
+    background: true,
+    bgColor: "#FFFFFF",
+    bgOpacity: 0.92,
+    uppercase: false,
+    letterSpacing: 0,
+    lineSpacing: 1.3,
+    wordSpacing: 0,
+    shadow: 0,
+    shadowColor: "#000000",
+    bold: true,
+    italic: false,
+    alignment: "center",
+  },
+  podcast: {
+    font: "Poppins",
+    size: 68,
+    color: "#E2E8F0",
+    highlight: true,
+    highlightColor: "#34D399",
+    outline: 2,
+    outlineColor: "#09090B",
+    background: false,
+    uppercase: false,
+    letterSpacing: 1,
+    lineSpacing: 1.3,
+    wordSpacing: 1,
+    shadow: 5,
+    shadowColor: "#000000",
+    bold: true,
+    italic: false,
+    alignment: "center",
+  },
 };
 const BUSY = ["extracting", "transcribing", "converting_hinglish", "converting_bengalish", "exporting"];
 const BUSY_TEXT = {
@@ -252,6 +351,7 @@ function undo() {
 }
 
 // ---------------- files ----------------
+const thumbStatus = new Map(); // id -> "ok" | "err"
 async function loadProjects() {
   state.projects = await api("/api/projects");
   renderFiles();
@@ -268,9 +368,10 @@ function renderFiles() {
     if (p.status === "error") sub = "Failed";
     li.innerHTML = `
       <div class="file-thumb">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/>
         </svg>
+        <img class="file-thumb-img" loading="lazy" alt="" />
       </div>
       <div class="file-meta"><div class="file-name"></div><div class="file-sub ${p.status === "error" ? "err" : ""}">${sub}</div></div>
       <button class="file-del" title="Delete video">
@@ -278,6 +379,24 @@ function renderFiles() {
           <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
         </svg>
       </button>`;
+    const thumbImg = li.querySelector(".file-thumb-img");
+    if (thumbStatus.get(p.id) === "err") {
+      thumbImg.remove();
+    } else {
+      const mt = p.mediaToken ? `?mt=${encodeURIComponent(p.mediaToken)}` : "";
+      thumbImg.src = `${API_BASE}/api/projects/${p.id}/thumbnail${mt}`;
+      if (thumbStatus.get(p.id) === "ok") {
+        thumbImg.classList.add("loaded");
+      }
+      thumbImg.onload = () => {
+        thumbStatus.set(p.id, "ok");
+        thumbImg.classList.add("loaded");
+      };
+      thumbImg.onerror = () => {
+        thumbStatus.set(p.id, "err");
+        thumbImg.remove();
+      };
+    }
     li.querySelector(".file-name").textContent = p.name;
     li.querySelector(".file-name").title = p.name;
     li.onclick = () => openProject(p.id);

@@ -511,6 +511,78 @@ app.post("/api/projects/:id/reset-status", requireAuth, (req, res) => {
   res.json(withMediaToken(p));
 });
 
+const pendingThumbs = new Map();
+
+async function generateThumbnail(id) {
+  if (pendingThumbs.has(id)) return pendingThumbs.get(id);
+  const job = (async () => {
+    const dir = projDir(id);
+    const thumbPath = path.join(dir, "thumb.jpg");
+    if (fs.existsSync(thumbPath) && fs.statSync(thumbPath).size > 0) return thumbPath;
+
+    fs.mkdirSync(dir, { recursive: true });
+    let p = fs.existsSync(projFile(id)) ? load(id) : null;
+    if (!p && process.env.SUPABASE_URL) {
+      const { data: sp } = await supabase
+        .from("projects")
+        .select("id, video_url, video_storage_path")
+        .eq("id", id)
+        .maybeSingle();
+      if (sp) {
+        p = {
+          id: sp.id,
+          video: path.basename(sp.video_storage_path || "source.mp4"),
+          videoR2Key: sp.video_storage_path,
+          videoUrl: sp.video_url,
+        };
+      }
+    }
+    if (!p) throw new Error("Project not found");
+
+    let inputArg = null;
+    const localCandidate = p.video ? path.join(dir, p.video) : null;
+    if (localCandidate && fs.existsSync(localCandidate) && fs.statSync(localCandidate).size > 0) {
+      inputArg = localCandidate;
+    } else if (p.videoUrl) {
+      inputArg = p.videoUrl;
+    } else {
+      inputArg = await ensureLocalVideo(p);
+    }
+
+    const extractFrame = async (seekSec) => {
+      await runFfmpeg(
+        ["-ss", String(seekSec), "-i", inputArg, "-frames:v", "1", "-vf", "scale=240:-2", "-q:v", "4", "thumb.jpg"],
+        { cwd: dir, timeoutMs: 25_000 }
+      );
+      return fs.existsSync(thumbPath) && fs.statSync(thumbPath).size > 0;
+    };
+
+    let ok = await extractFrame(0.5).catch(() => false);
+    if (!ok) {
+      // Fallback for ultra-short clips (<0.5s) or if remote URL seek failed -> ensure local & grab frame 0
+      if (inputArg === p.videoUrl && !localCandidate) {
+        try { inputArg = await ensureLocalVideo(p); } catch {}
+      }
+      ok = await extractFrame(0).catch(() => false);
+    }
+    if (!ok) throw new Error("Thumbnail extraction produced no frame");
+    return thumbPath;
+  })().finally(() => pendingThumbs.delete(id));
+
+  pendingThumbs.set(id, job);
+  return job;
+}
+
+app.get("/api/projects/:id/thumbnail", requireAuthOrMediaToken, async (req, res) => {
+  try {
+    const thumbPath = await generateThumbnail(req.params.id);
+    res.setHeader("Cache-Control", "private, max-age=86400");
+    return res.sendFile(thumbPath);
+  } catch {
+    return res.status(404).end();
+  }
+});
+
 app.get("/api/projects/:id/video", requireAuthOrMediaToken, async (req, res) => {
   const p = fs.existsSync(projFile(req.params.id)) ? load(req.params.id) : null;
   if (p && p.videoUrl) return res.redirect(p.videoUrl);
